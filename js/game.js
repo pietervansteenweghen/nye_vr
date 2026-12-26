@@ -19,9 +19,10 @@ const FARMER_LINES = [
   'Tijd om wa varkens af te schieten fzo.',
   'Ze komen van twee kanten door de gang tussen de stallen.',
   'Kijk naar een varken en uw laser doet de rest.',
-  'Druk op de knop of kijk naar uw voeten om naar uw woonkamer te gaan. De varkens komen mee!',
   'Eén varken tegen u aan en ge zijt dood. Succes jong!',
 ];
+// Living-room game: line 3 is different.
+const ROOM_LINE = 'De varkens zijn ontsnapt! Ze komen van alle kanten uw living binnen.';
 const lineTime = line => 1.6 + line.length * 0.055;
 
 // All pigs, different sizes. h = height (m), hp = seconds of laser needed.
@@ -110,8 +111,9 @@ export class FarmGame {
       this.sfx.startMusic('rock');
       return;
     }
-    this.lineT = lineTime(FARMER_LINES[this.lineIdx]);
-    this.farmer.say(FARMER_LINES[this.lineIdx]);
+    const line = this.lineIdx === 2 && this.isRoom() ? ROOM_LINE : FARMER_LINES[this.lineIdx];
+    this.lineT = lineTime(line);
+    this.farmer.say(line);
   }
 
   stop() {

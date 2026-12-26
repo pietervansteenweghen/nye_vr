@@ -51,7 +51,7 @@ label.row input { width: auto; margin: 0; }
   width: 44px; height: 44px; border-radius: 50%; border: 0; font-size: 20px;
   background: rgba(0,0,0,0.45); color: #fff;
 }
-body.vr #btn-recenter, body.vr #btn-music, body.vr #btn-world { display: none; }
+body.vr #btn-recenter, body.vr #btn-music { display: none; }
 #vr-divider { position: fixed; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.25); z-index: 5; pointer-events: none; }
 
 #cam { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; z-index: -1; }
@@ -64,5 +64,10 @@ body.vr #btn-recenter, body.vr #btn-music, body.vr #btn-world { display: none; }
 #perms .st { font-size: 14px; white-space: nowrap; }
 .tip.bad { background: rgba(255,77,109,0.15); text-align: left; }
 button.link { background: none; border: 0; color: #fff; opacity: 0.6; text-decoration: underline; font-size: 14px; margin-top: 6px; cursor: pointer; }
-.meter { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
-#magnet-meter { height: 100%; width: 0; background: #4de1c1; transition: width 0.1s; }
+.seg { display: flex; gap: 8px; margin: 0 0 6px; }
+.seg button {
+  flex: 1; padding: 12px 6px; border-radius: 14px; font-size: 17px; font-weight: 700; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.15);
+}
+.seg button small { display: block; font-size: 12px; font-weight: 400; opacity: 0.7; margin-top: 2px; }
+.seg button.on { background: rgba(77,225,193,0.18); border-color: #4de1c1; }

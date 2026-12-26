@@ -8,13 +8,12 @@ import { Effects } from './effects.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
 import { FarmGame } from './game.js';
-import { CameraFeed, WorldSwitch } from './passthrough.js';
-import { MagnetButton } from './magnet.js';
+import { CameraFeed, RoomMode } from './passthrough.js';
 
 const $ = id => document.getElementById(id);
 
 // ---------- settings (saved per phone) ----------
-const DEFAULTS = { lensMM: 62, fov: 85, quality: 'med', music: true, magnet: true, camZoom: 1.25 };
+const DEFAULTS = { lensMM: 62, fov: 85, quality: 'med', music: true, world: 'farm', camZoom: 1.25 };
 function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('nye-vr-settings') || '{}') }; } catch { return { ...DEFAULTS }; }
 }
@@ -26,11 +25,10 @@ if (params.has('quality')) settings.quality = params.get('quality');
 function saveSettings() { try { localStorage.setItem('nye-vr-settings', JSON.stringify(settings)); } catch { /* ignore */ } }
 
 function bindSettings() {
-  const lens = $('lens'), fov = $('fov'), q = $('quality'), music = $('music'), mag = $('magnet'), zoom = $('zoom');
+  const lens = $('lens'), fov = $('fov'), q = $('quality'), music = $('music'), zoom = $('zoom');
   lens.value = settings.lensMM; fov.value = settings.fov; q.value = settings.quality; music.checked = settings.music;
-  mag.checked = settings.magnet; zoom.value = settings.camZoom;
+  zoom.value = settings.camZoom;
   music.onchange = () => { settings.music = music.checked; saveSettings(); updateMusicButton(); };
-  mag.onchange = () => { settings.magnet = mag.checked; magnet.enabled = mag.checked; saveSettings(); };
   zoom.oninput = () => { settings.camZoom = +zoom.value; show(); saveSettings(); };
   const show = () => {
     $('lens-val').textContent = `${settings.lensMM} mm`; $('fov-val').textContent = `${settings.fov}°`;
@@ -54,10 +52,8 @@ const hud = new Hud(camera);
 const effects = new Effects(scene);
 const sfx = new Sfx();
 const feed = new CameraFeed($('cam'));
-const magnet = new MagnetButton(() => onMagnet());
-magnet.enabled = settings.magnet;
 let game = null;
-let worldSwitch = null;
+let room = null;
 let mode = 'phone';
 let running = false;
 
@@ -71,8 +67,8 @@ const assetsReady = loadAssets(p => { $('load-status').textContent = `Boerderij 
   .then(assets => {
     const world = buildFarm(scene, assets);
     game = new FarmGame({ scene, camera, controls, hud, effects, sfx, assets });
-    worldSwitch = new WorldSwitch({ scene, camera, world, feed, effects, sfx, settings });
-    game.isRoom = () => worldSwitch.inRoom;
+    room = new RoomMode({ scene, camera, world, feed, settings });
+    game.isRoom = () => room.on;
     $('load-status').textContent = 'Klaar!';
     $('play-phone').disabled = $('play-vr').disabled = false;
     // Render one frame so the menu has the farm behind it once you exit.
@@ -133,10 +129,11 @@ async function runPermissions(motionPrompt) {
   const motion = await withTimeout(motionPrompt, 30000, null);
   const motionState = motion === null ? 'timeout' : !motion ? 'denied' : (await probeOrientation(1200)) ? 'ok' : 'nosensor';
   setPerm('motion', motionState);
-  if (motion) magnet.start();
   // The camera is asked after the motion prompt, so two prompts never overlap.
   const cam = await withTimeout(feed.request(), 30000, null);
   const camState = cam === null ? 'timeout' : cam ? 'ok' : feed.error;
+  // Only needed for the living-room game; it is switched on again when that starts.
+  feed.stop();
   setPerm('camera', camState);
   if (permsFinished) return;
   $('btn-start').classList.add('hidden');
@@ -156,24 +153,6 @@ async function runPermissions(motionPrompt) {
   $('btn-skip').classList.add('hidden');
   $('btn-continue').scrollIntoView({ block: 'nearest' });
 }
-
-// ---------- magnet button test (in the settings) ----------
-let magnetPressedAt = -1e9;
-function onMagnet() {
-  magnetPressedAt = performance.now();
-  if (running && worldSwitch && game.state !== 'idle') worldSwitch.toggle();
-}
-setInterval(() => {
-  if ($('menu').classList.contains('hidden')) return;
-  const el = $('magnet-test');
-  const src = { magnetometer: 'magneetsensor', compass: 'kompas (werkt niet op elke gsm)' }[magnet.source];
-  if (performance.now() - magnetPressedAt < 1500) el.textContent = '✅ Magneetknop gedetecteerd!';
-  else if (!magnet.started) el.textContent = 'Magneet-test: geen toegang tot de bewegingssensor.';
-  else if (!src) el.textContent = 'Magneet-test: deze gsm/browser geeft geen kompas door. Gebruik "kijk naar je voeten".';
-  else el.textContent = `Magneet-test via ${src}: druk op je magneetknop…`;
-  $('magnet-meter').style.width = `${Math.round(magnet.level * 100)}%`;
-  magnet.level *= 0.85;
-}, 120);
 
 // ---------- wake lock & fullscreen ----------
 let wakeLock = null;
@@ -214,11 +193,21 @@ async function play(selectedMode) {
   sfx.unlock();
   const permission = LookControls.requestPermission();
   const fs = enterFullscreen(selectedMode === 'vr');
+  const wantRoom = settings.world === 'room';
+  const camReq = wantRoom ? feed.request() : null;
 
   const granted = await permission;
   await fs;
   await assetsReady;
   if (!game) return;
+  if (wantRoom) {
+    await camReq;
+    if (!(await room.enter())) {
+      showMessage(feed.error === 'denied'
+        ? 'Geen toegang tot de camera, dus je speelt op de boerderij.<br><br>Oplossen: tik op het slotje / <b>aA</b> in de adresbalk → Camera → Sta toe, en herlaad de pagina.'
+        : 'Geen camera gevonden, dus je speelt op de boerderij.', 6000);
+    }
+  }
   // Only complain if the user is on a touch device and no gyro data arrives.
   setTimeout(() => {
     if (running && !controls.hasSensor && navigator.maxTouchPoints > 0) {
@@ -230,9 +219,7 @@ async function play(selectedMode) {
   keepAwake();
 
   mode = selectedMode;
-  worldSwitch.mode = mode;
-  // Camera stopped while the app was in the background? Get it back now (inside the tap).
-  if (feed.stream && !feed.live) feed.request();
+  room.mode = mode;
   document.body.classList.toggle('vr', mode === 'vr');
   view.setMode(mode);
   controls.connect();
@@ -247,7 +234,8 @@ async function play(selectedMode) {
 function backToMenu() {
   running = false;
   game?.stop();
-  worldSwitch?.reset();
+  room?.exit();
+  feed.stop();
   view.phoneFov = 70;
   controls.disconnect();
   try { wakeLock?.release(); } catch { /* ignore */ }
@@ -271,22 +259,22 @@ $('btn-music').addEventListener('click', e => {
   saveSettings(); updateMusicButton(); sfx.setMusic(settings.music);
 });
 
-$('btn-world').addEventListener('click', e => { e.stopPropagation(); worldSwitch?.toggle(); });
-
-// Screen tap. In the VR headset the Cardboard button taps the screen: during the
-// game it switches between farm and living room. On the phone a tap is a laser burst
-// (the 🏠 button switches). Farmer talking: next line. Game over: play again.
-function onTap() {
-  if (!running) return;
-  sfx.resume();
-  if (mode === 'vr' && (game.state === 'intro' || game.state === 'playing')) worldSwitch.toggle();
-  else game.tap();
+// Farm or living room (camera): chosen in the menu, remembered per phone.
+function showWorld() {
+  for (const b of document.querySelectorAll('#world-choice button')) b.classList.toggle('on', b.dataset.world === settings.world);
 }
-canvas.addEventListener('pointerdown', onTap);
-window.addEventListener('keydown', e => {
-  if (!running) return;
-  if (e.code === 'Space') game.tap();
-  if (e.code === 'KeyM') worldSwitch.toggle();
+for (const b of document.querySelectorAll('#world-choice button')) {
+  b.addEventListener('click', () => { settings.world = b.dataset.world; saveSettings(); showWorld(); });
+}
+showWorld();
+
+// A tap (or the Cardboard button, which taps the screen) = laser burst /
+// next farmer line / play again.
+canvas.addEventListener('pointerdown', () => { if (running) { sfx.resume(); game.tap(); } });
+window.addEventListener('keydown', e => { if (running && e.code === 'Space') game.tap(); });
+// Camera stopped while the app was in the background (iPhone does that)? Restart it.
+document.addEventListener('visibilitychange', () => {
+  if (running && room?.on && document.visibilityState === 'visible' && !feed.live) feed.request();
 });
 
 // ---------- loop ----------
@@ -296,9 +284,8 @@ view.renderer.setAnimationLoop(() => {
   if (!running) return;
   controls.update();
   game.update(dt);
-  const feet = worldSwitch.update(dt, { active: game.state !== 'idle' });
-  if (feet >= 0 && !game.target) hud.setReticle(feet, feet > 0);
-  view.phoneFov = worldSwitch.phoneFov(view.aspect);
+  room.update();
+  view.phoneFov = room.phoneFov(view.aspect);
   effects.update(dt);
   hud.update(dt, clock.elapsedTime);
   hud.layout(view.fov, view.aspect);
@@ -308,4 +295,4 @@ view.renderer.setAnimationLoop(() => {
 });
 
 // Debug hook for automated tests.
-window.__nye = { get game() { return game; }, get world() { return worldSwitch; }, controls, camera, view, play, feed, magnet, sfx, hud };
+window.__nye = { get game() { return game; }, get room() { return room; }, controls, camera, view, play, feed, sfx, hud, settings };

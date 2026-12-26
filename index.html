@@ -34,7 +34,7 @@
       <div class="subtitle">Het spel heeft eerst toegang nodig tot:</div>
       <ul id="perms">
         <li id="perm-motion"><span class="ico">🧭</span><span class="what">Beweging <small>om rond te kijken</small></span><span class="st"></span></li>
-        <li id="perm-camera"><span class="ico">📷</span><span class="what">Camera <small>voor de woonkamer-modus</small></span><span class="st"></span></li>
+        <li id="perm-camera"><span class="ico">📷</span><span class="what">Camera <small>voor het woonkamer-spel</small></span><span class="st"></span></li>
         <li id="perm-sound"><span class="ico">🔊</span><span class="what">Geluid <small>muziek en varkens</small></span><span class="st"></span></li>
       </ul>
       <button id="btn-start" class="big">👉 Geef toegang &amp; start</button>
@@ -50,6 +50,10 @@
       <div class="title">🎆 Voorbeeldje Spelleke NYE 🐷</div>
       <div class="subtitle">Kijk naar de varkens. Je laser doet de rest.</div>
 
+      <div id="world-choice" class="seg">
+        <button data-world="farm">🐷 Boerderij<small>tussen de stallen</small></button>
+        <button data-world="room">📷 Woonkamer<small>met je camera</small></button>
+      </div>
       <button id="play-phone" class="big" disabled>📱 Speel op je gsm</button>
       <button id="play-vr" class="big vr" disabled>🥽 Speel met VR-bril</button>
       <div id="load-status" class="small">Boerderij laden… 0%</div>
@@ -61,9 +65,6 @@
       <details id="settings">
         <summary>⚙️ Instellingen</summary>
         <label class="row"><input id="music" type="checkbox"> 🎸 Muziek</label>
-        <label class="row"><input id="magnet" type="checkbox"> 🧲 Magneetknop van de VR-bril (experimenteel)</label>
-        <div id="magnet-test" class="small">Magneet-test: druk op je magneetknop…</div>
-        <div class="meter"><div id="magnet-meter"></div></div>
         <label>Camerabeeld grootte in VR-bril <span id="zoom-val"></span>
           <input id="zoom" type="range" min="0.8" max="2" step="0.05">
         </label>
@@ -96,7 +97,6 @@
     <button id="btn-exit" title="Terug naar menu">✕</button>
     <button id="btn-recenter" title="Opnieuw centreren">⟲</button>
     <button id="btn-music" title="Muziek aan/uit">🎵</button>
-    <button id="btn-world" title="Woonkamer / boerderij">🏠</button>
   </div>
   <div id="vr-divider" class="hidden"></div>
 

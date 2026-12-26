@@ -1,5 +1,5 @@
 // Sound effects are synthesised with WebAudio (no files):
-// - laser hum, explosions, the whoosh when switching farm <-> living room
+// - laser hum, explosions
 // - pig grunts/squeals, positioned in 3D so you hear where pigs come from
 // - music: recorded tracks by Kevin MacLeod (CC BY 4.0), see CREDITS.md
 // Note: on iPhone the ring/silent switch can mute web audio.
@@ -227,23 +227,6 @@ export class Sfx {
     const o = this.ctx.createOscillator(); o.type = 'square';
     o.frequency.setValueAtTime(400, t + 0.3); o.frequency.exponentialRampToValueAtTime(60, t + 1.3);
     this._env(o, t + 0.3, 0.01, 0.3, 1.0); o.start(t + 0.3); o.stop(t + 1.4);
-  }
-
-  // Whoosh while the world changes (farm <-> living room).
-  warp(toRoom) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, dur = 2.6;
-    const [a, b] = toRoom ? [180, 5000] : [5000, 180];
-    const n = this._noise(); n.loop = true;
-    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3;
-    f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + dur);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + dur * 0.7);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    n.connect(f); f.connect(g); g.connect(this.master); n.start(t); n.stop(t + dur + 0.05);
-    const o = this.ctx.createOscillator(); o.type = 'triangle';
-    o.frequency.setValueAtTime(a / 2, t); o.frequency.exponentialRampToValueAtTime(b / 6, t + dur);
-    this._env(o, t, dur * 0.6, 0.18, dur * 0.4); o.start(t); o.stop(t + dur + 0.05);
   }
 
   tone(freq, t = this.ctx?.currentTime, dur = 0.12, type = 'square', vol = 0.25) {

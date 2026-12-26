@@ -10,33 +10,24 @@ a pig and your laser locks on; keep looking until it swells up and explodes in
 a shower of blocks. **One life**: if a pig reaches you, it's over. Score points;
 quick kills build a combo multiplier, golden pigs are worth 5x.
 
-**Living-room mode.** Press the headset button (or look at your feet) and the
-farm crumbles away around you over ~2.5 seconds, revealing your real room
-through the phone's back camera. The pigs keep coming, now popping into your
-room from every direction. Press again and the farm builds back up around you.
+**Two worlds**, chosen in the menu (remembered per phone):
+- 🐷 **Boerderij**: the farm alley described above.
+- 📷 **Woonkamer**: no farm, you see your own room through the phone's back
+  camera and the pigs pop into it from every direction. The camera is only
+  on during this game. Without camera access it falls back to the farm.
 
 ## How to play
 
 | Mode | How |
 |---|---|
-| 📱 Phone | Hold the phone up and look around through it. Tap = extra laser burst (or skip the farmer's line). 🏠 = living room / farm, ⟲ recenters, 🎵 toggles music. |
-| 🥽 Cardboard | Tap *Play in Cardboard*, turn the phone sideways, put it in the headset. Look straight ahead during the 3-2-1 countdown (that sets "forward"). Headset button = living room / farm (skips the farmer's line while he talks). |
-| 💻 Laptop | Drag the mouse to look, space = laser burst, M = living room / farm (for testing). |
-
-**Switching to the living room**, three ways:
-1. **Headset button that taps the screen** (the usual Cardboard v2 lever): works on every phone.
-2. **Magnet button** (Cardboard v1 style): *experimental*. Websites can't read
-   the compass directly. The game watches for the compass heading jumping
-   while the gyroscope says your head didn't turn. Some phones filter that out.
-   Test it under *Settings → Magnet test*: the bar should jump when you
-   press. On Android you can enable `chrome://flags/#enable-generic-sensor-extra-classes`,
-   which gives the game the raw magnetometer (more reliable).
-3. **Look at your feet** for 1.5 s (there's a 🏠 disc on the floor): always works.
+| 📱 Phone | Hold the phone up and look around through it. Tap = extra laser burst (or skip the farmer's line). ⟲ recenters, 🎵 toggles music. |
+| 🥽 Cardboard | Tap *Play in Cardboard*, turn the phone sideways, put it in the headset. Look straight ahead during the 3-2-1 countdown (that sets "forward"). Headset button = laser burst / next farmer line. |
+| 💻 Laptop | Drag the mouse to look, space = laser burst (for testing). |
 
 **Permissions** are asked once when the app opens (one tap: motion, camera,
 sound), with a status per item. Nothing can get stuck: every step has a
 timeout and there's a *skip* button. Without camera access the game still
-works, just without the living-room mode.
+works, just without the living-room game.
 
 **iPhone:** Safari asks for "Motion & Orientation" and camera access. Tap **Allow** for both.
 For true full screen, use *Share → Add to Home Screen* and open it from there.
@@ -65,9 +56,7 @@ This is a static site: no build step, no dependencies to install.
 | File | What it does |
 |---|---|
 | `js/main.js` | Permission screen (motion, camera, sound), menu, wake lock, fullscreen, game loop |
-| `js/passthrough.js` | Living-room mode: back-camera feed + the farm ⇄ room transition + "look at your feet" switch |
-| `js/dissolve.js` | Shader patch that makes the farm crumble away from the player outward |
-| `js/magnet.js` | Best-effort Cardboard magnet button detection |
+| `js/passthrough.js` | Living-room game: back-camera feed shown behind the pigs, farm hidden |
 | `js/controls.js` | Gyroscope head tracking + mouse fallback + recenter |
 | `js/view.js` | Normal or side-by-side Cardboard rendering (no WebXR, so it works on iPhone) |
 | `js/farm.js` | Builds the pig farm (barns, silos, hedges, yard); static meshes merged per colour |

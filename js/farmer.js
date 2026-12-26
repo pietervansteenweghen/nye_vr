@@ -170,7 +170,8 @@ export class Farmer {
     let d = target - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     if (Math.abs(d) > 0.35) this.yaw += d * Math.min(1, dt * 2.5);
-    const R = 3.6;
+    // Further away when the view is zoomed in (living-room game on a phone), so he fits on screen.
+    const R = 3.6 * Math.max(1, Math.tan(35 * THREE.MathUtils.DEG2RAD) / Math.tan(camera.fov / 2 * THREE.MathUtils.DEG2RAD));
     this.root.position.set(Math.sin(this.yaw) * R, 0, Math.cos(this.yaw) * R);
     this.root.rotation.y = this.yaw + Math.PI; // face the player
     this.bubble.lookAt(camera.position);
