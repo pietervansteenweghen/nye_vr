@@ -19,6 +19,7 @@ const FARMER_LINES = [
   'Tijd om wa varkens af te schieten fzo.',
   'Ze komen van twee kanten door de gang tussen de stallen.',
   'Kijk naar een varken en uw laser doet de rest.',
+  'Druk op de knop of kijk naar uw voeten om naar uw woonkamer te gaan. De varkens komen mee!',
   'Eén varken tegen u aan en ge zijt dood. Succes jong!',
 ];
 const lineTime = line => 1.6 + line.length * 0.055;
@@ -53,6 +54,7 @@ export class FarmGame {
     this._hit = new THREE.Vector3();
     this._fwd = new THREE.Vector3();
     this.farmer = new Farmer(scene);
+    this.isRoom = () => false;   // set by main: living-room mode on?
     this._makeButton();
   }
 
@@ -167,16 +169,23 @@ export class FarmGame {
     action.timeScale = 1.1 + (speed / type.speed - 1) * 0.6;
     action.play();
 
-    // From the north or south end of the alley.
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    const pos = new THREE.Vector3((Math.random() * 2 - 1) * PIG_LANE_HALF, 0, dir * (SPAWN_Z + Math.random() * 6));
+    // Farm: from the north or south end of the alley. Living room: they pop
+    // into existence a bit closer, from any direction.
+    const room = this.isRoom();
+    const ang = room ? Math.random() * Math.PI * 2 : (Math.random() < 0.5 ? 0 : Math.PI);
+    const dir = new THREE.Vector2(Math.sin(ang), Math.cos(ang));
+    const latMax = room ? 1.5 : PIG_LANE_HALF;
+    const along = room ? 11 + Math.random() * 4 : SPAWN_Z + Math.random() * 6;
+    const lat = (Math.random() * 2 - 1) * latMax;
+    const pos = new THREE.Vector3();
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
     const sx = this.baseSize.x * type.h, sz = this.baseSize.z * type.h;
     shadow.scale.set(sx * 1.1, 1, sz * 1.1);
     this.scene.add(root, shadow);
 
     const p = {
-      type, root, shadow, mixer, mats, colors, golden, pos, speed,
+      type, root, shadow, mixer, mats, colors, golden, pos, speed, dir, along, lat, latMax,
+      grow: room ? 0 : 1,
       hp: type.hp * (golden ? 1.5 : 1), maxHp: type.hp * (golden ? 1.5 : 1),
       pts: type.pts * (golden ? 5 : 1),
       radius: Math.max(type.h * 0.75, Math.max(sx, sz) * 0.45, 0.6),
@@ -186,18 +195,24 @@ export class FarmGame {
     };
     this.pigs.push(p);
     this._move(p, 0);
+    if (room) {
+      root.scale.setScalar(0.001);
+      this.effects.poof(p.center, [0xff9eb5, 0xffffff, 0x4de1c1], 0.3);
+    }
   }
 
   _move(p, dt) {
-    // Run along the alley toward the player, weaving side to side, staying in the lane.
+    // Run along the lane toward the player, weaving side to side, staying in the lane.
+    // Lane coordinates: `along` = distance from the player, `lat` = sideways offset.
     p.t += dt;
-    const dz = -Math.sign(p.pos.z) || 1;
-    const dist = Math.hypot(p.pos.x, p.pos.z);
-    const weave = Math.cos(p.t * p.wobble.freq + p.wobble.phase) * p.wobble.amp * Math.min(1, dist / 12);
-    const steerX = -p.pos.x * Math.max(0, 1 - Math.abs(p.pos.z) / 14) * 0.8; // home in when close
-    const vx = weave + steerX, vz = dz * p.speed;
-    p.pos.x = THREE.MathUtils.clamp(p.pos.x + vx * dt, -PIG_LANE_HALF, PIG_LANE_HALF);
-    p.pos.z += vz * dt;
+    const weave = Math.cos(p.t * p.wobble.freq + p.wobble.phase) * p.wobble.amp * Math.min(1, p.along / 12);
+    const steer = -p.lat * Math.max(0, 1 - p.along / 14) * 0.8; // home in when close
+    const vlat = weave + steer;
+    p.lat = THREE.MathUtils.clamp(p.lat + vlat * dt, -p.latMax, p.latMax);
+    p.along -= p.speed * dt;
+    const { x: dx, y: dz } = p.dir;          // unit vector player -> spawn
+    p.pos.set(dx * p.along - dz * p.lat, 0, dz * p.along + dx * p.lat);
+    const vx = -dx * p.speed - dz * vlat, vz = -dz * p.speed + dx * vlat;
     p.root.position.set(p.pos.x, 0, p.pos.z);
     p.root.rotation.y = Math.atan2(vx, vz);
     p.shadow.position.set(p.pos.x, 0.03, p.pos.z);
@@ -340,7 +355,7 @@ export class FarmGame {
         { text: 'Kijk recht vooruit', size: 80 },
         { text: n > 0 ? String(n) : 'GO!', size: 200, color: '#ffd23f' },
         { text: 'kijk naar een varken om te schieten', size: 48, color: '#4de1c1' },
-        { text: '1 leven · ze komen van 2 kanten!', size: 48, color: '#ff8fa3' },
+        { text: this.isRoom() ? '1 leven · ze komen van alle kanten!' : '1 leven · ze komen van 2 kanten!', size: 48, color: '#ff8fa3' },
       ]);
       if (this.introT <= 0) {
         this.controls.recenter();
@@ -373,6 +388,12 @@ export class FarmGame {
           continue;
         }
         this._move(p, dt);
+        if (p.grow < 1) {
+          // Pop-in for living-room pigs (slight overshoot).
+          p.grow = Math.min(1, p.grow + dt / 0.35);
+          const g = p.grow, s = 1 + 2.2 * (g - 1) ** 3 + 1.2 * (g - 1) ** 2;
+          p.root.scale.setScalar(p.type.h * Math.max(0.001, s));
+        }
         p.flash = Math.max(0, p.flash - dt * 4);
         p.nextOink -= dt;
         if (p.nextOink <= 0) { this.sfx.oink(p.center, p.type.pitch); p.nextOink = 1.2 + Math.random() * 2.5; }

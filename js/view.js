@@ -41,7 +41,7 @@ export class View {
 
   // Aspect and vertical FOV of what one eye sees (used to lay out the HUD).
   get aspect() { return this.eye.w / this.eye.h; }
-  get fov() { return this.mode === 'vr' ? this.settings.fov : 70; }
+  get fov() { return this.mode === 'vr' ? this.settings.fov : (this.phoneFov || 70); }
 
   render(scene, camera) {
     const r = this.renderer;

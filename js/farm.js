@@ -3,6 +3,7 @@
 // a tree line on the east side, fields around. Flat Flemish landscape.
 // All static meshes are merged per colour to keep draw calls low on phones.
 import * as THREE from 'three';
+import { DISSOLVE, DISSOLVE_FRAG_HEAD, DISSOLVE_GLOW, addDissolve } from './dissolve.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SKY_TOP = new THREE.Color('#5aa2f0');
@@ -23,12 +24,14 @@ export function rng(seed) {
 // Flanders is flat.
 export function groundHeight() { return 0; }
 
+// The sky is far away, but it dissolves early (from the horizon up), otherwise
+// the holes in the farm would show sky instead of the camera image.
 function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.55)), 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ...DISSOLVE },
+    vertexShader: 'varying vec3 vP; varying vec3 vDisP; void main(){ vP = position; vDisP = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: DISSOLVE_FRAG_HEAD + 'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); float disGlow = dissolveAt(3.0 + 150.0 * h); gl_FragColor = vec4(mix(horizon, top, pow(h, 0.55)), 1.0);\n#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, ' + DISSOLVE_GLOW + ', disGlow);\n}',
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 12), mat);
   sky.renderOrder = -1;
@@ -219,9 +222,13 @@ function addTrailer(batch, x, z) {
   }
 }
 
+// Returns the group with all farm scenery (sky, ground, buildings, trees), so it
+// can be dissolved away for the living-room mode. Lights stay in the scene.
 export function buildFarm(scene, assets) {
   scene.fog = new THREE.Fog(FOG_COLOR, 70, 260);
-  scene.add(makeSky(), makeGround());
+  const world = new THREE.Group();
+  world.add(makeSky(), makeGround());
+  scene.add(world);
   const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x6a7a4a, 1.7);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.1);
   sun.position.set(-25, 60, 35);
@@ -281,5 +288,7 @@ export function buildFarm(scene, assets) {
     batch.add(rand() < 0.75 ? N.grass : N.flowers, place(x, z, rand() * 6.3, 0.7 + rand() * 0.6));
   }
 
-  scene.add(batch.build());
+  world.add(batch.build());
+  world.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) addDissolve(o.material); });
+  return world;
 }

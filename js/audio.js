@@ -1,5 +1,5 @@
-// All sound is synthesised with WebAudio: no audio files to load.
-// - laser hum, explosions
+// Sound effects are synthesised with WebAudio (no files):
+// - laser hum, explosions, the whoosh when switching farm <-> living room
 // - pig grunts/squeals, positioned in 3D so you hear where pigs come from
 // - music: recorded tracks by Kevin MacLeod (CC BY 4.0), see CREDITS.md
 // Note: on iPhone the ring/silent switch can mute web audio.
@@ -229,6 +229,23 @@ export class Sfx {
     this._env(o, t + 0.3, 0.01, 0.3, 1.0); o.start(t + 0.3); o.stop(t + 1.4);
   }
 
+  // Whoosh while the world changes (farm <-> living room).
+  warp(toRoom) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, dur = 2.6;
+    const [a, b] = toRoom ? [180, 5000] : [5000, 180];
+    const n = this._noise(); n.loop = true;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3;
+    f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f); f.connect(g); g.connect(this.master); n.start(t); n.stop(t + dur + 0.05);
+    const o = this.ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(a / 2, t); o.frequency.exponentialRampToValueAtTime(b / 6, t + dur);
+    this._env(o, t, dur * 0.6, 0.18, dur * 0.4); o.start(t); o.stop(t + dur + 0.05);
+  }
+
   tone(freq, t = this.ctx?.currentTime, dur = 0.12, type = 'square', vol = 0.25) {
     if (!this.ctx) return;
     const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = freq;
@@ -253,7 +270,7 @@ export class Sfx {
       catch { /* very old browsers: plays at element volume */ }
       // Unlock playback now, inside the tap (iOS only allows play() from a gesture).
       el.muted = true;
-      el.play().then(() => { if (this.track !== name || !this.musicOn) el.pause(); el.muted = false; })
+      el.play().then(() => { if (!this._playing || this.track !== name || !this.musicOn) el.pause(); el.muted = false; })
         .catch(() => { el.muted = false; });
       this.tracks[name] = { el, gain };
     }
@@ -268,6 +285,7 @@ export class Sfx {
     if (!this.ctx) return;
     this._initMusic();
     this.track = track;
+    this._playing = true;
     if (!this.musicOn) return;
     const t = this.ctx.currentTime;
     for (const [name, { el, gain }] of Object.entries(this.tracks)) {
@@ -284,6 +302,7 @@ export class Sfx {
   }
 
   stopMusic() {
+    this._playing = false;
     if (!this.tracks) return;
     for (const { el, gain } of Object.values(this.tracks)) { el.pause(); gain.gain.value = 0; }
   }

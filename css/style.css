@@ -44,12 +44,25 @@ label.row input { width: auto; margin: 0; }
 .rotate-icon { font-size: 64px; animation: wobble 1.6s ease-in-out infinite; }
 @keyframes wobble { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
 
-#msg { background: rgba(0,0,0,0.75); z-index: 30; }
+#msg { background: rgba(0,0,0,0.75); z-index: 30; pointer-events: none; }
 
 #ingame-buttons { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); z-index: 15; display: flex; gap: 10px; }
 #ingame-buttons button {
   width: 44px; height: 44px; border-radius: 50%; border: 0; font-size: 20px;
   background: rgba(0,0,0,0.45); color: #fff;
 }
-body.vr #btn-recenter, body.vr #btn-music { display: none; }
+body.vr #btn-recenter, body.vr #btn-music, body.vr #btn-world { display: none; }
 #vr-divider { position: fixed; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.25); z-index: 5; pointer-events: none; }
+
+#cam { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; z-index: -1; }
+#start { background: radial-gradient(circle at 50% 20%, #3a2d6b 0%, #120c26 70%); overflow-y: auto; touch-action: pan-y; }
+#perms { list-style: none; padding: 0; margin: 0 0 8px; text-align: left; }
+#perms li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: rgba(255,255,255,0.06); }
+#perms .ico { font-size: 22px; }
+#perms .what { flex: 1; font-weight: 600; }
+#perms small { display: block; font-weight: 400; opacity: 0.65; font-size: 12px; }
+#perms .st { font-size: 14px; white-space: nowrap; }
+.tip.bad { background: rgba(255,77,109,0.15); text-align: left; }
+button.link { background: none; border: 0; color: #fff; opacity: 0.6; text-decoration: underline; font-size: 14px; margin-top: 6px; cursor: pointer; }
+.meter { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+#magnet-meter { height: 100%; width: 0; background: #4de1c1; transition: width 0.1s; }
